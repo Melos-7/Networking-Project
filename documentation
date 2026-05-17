@@ -1,0 +1,46 @@
+# Secure Enterprise Network Topology with IPsec VPN, PAT, and QoS
+
+## 📌 Project Overview
+This project demonstrates the design and implementation of a secure, multi-department enterprise network infrastructure simulated in Cisco Packet Tracer. The topology connects an **Admin Room**, a **Server Room**, a **Network Operations Center (NOC)**, and a **Security Operations Center (SOC)** across a simulated Wide Area Network (WAN/MAN) using dynamic routing, edge translation, and advanced security policies.
+
+The core focus of this implementation is balancing open internet connectivity with strict data confidentiality and traffic optimization.
+
+---
+
+## 🛠️ Key Technical Features
+
+* **Dynamic Routing:** Configured using multi-area **OSPF (Open Shortest Path First)** to ensure efficient, fault-tolerant internal routing across all subnets.
+* **Edge NAT (PAT):** Centralized Port Address Translation implemented on the **MAIN** router, allowing internal private networks to dynamically access the Cloud (`8.8.8.2`) using a single public IP (`8.8.8.1`).
+* **Site-to-Site IPsec VPN:** A secure, encrypted tunnel established directly between **R1** and the **SOC Firewall** to protect sensitive inter-departmental data.
+* **NAT Exemption (Policy-Based Routing):** Configured via advanced Access Control Lists (ACLs) to prevent internal VPN traffic from being translated by the NAT engine.
+* **Quality of Service (QoS):** Implemented Class-Based Weighted Fair Queuing (CBWFQ) to prioritize time-sensitive VPN traffic and guarantee bandwidth for administrative tasks during link congestion.
+* **IoT Isolation Policies:** Granular ACLs deployed on **R1** to segment and restrict smart building components (IoT Fan, IoT Furnace) from unauthorized internal access.
+
+---
+
+## 📐 Network Architecture & Subnets
+
+| Department / Network | IP Subnet | Gateway Router / Interface | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Admin Room** | `192.168.81.0/24` | R1 (Gig0/0/1) | Administrative workstations & SBC automation |
+| **Server Room** | `192.168.83.0/26` | Server Switch / MAIN | Centralized infrastructure (IoT, SOC, NOC Servers) |
+| **NOC** | `192.168.85.0/28` | NOC Switch / MAIN | Network operations and monitoring endpoints |
+| **SOC** | `192.168.85.0/28` | Firewall Router (Gig0/0/0) | Cyber security operations center endpoints |
+| **WAN Link (R1 to MAIN)** | `10.0.0.0/30` | Serial0/1/0 (R1) $\leftrightarrow$ Serial0/1/1 (MAIN) | Point-to-point internal routing transit |
+| **Public Internet/Cloud** | `8.8.8.0/30` | MAIN (Gig0/0/0) $\leftrightarrow$ Cloud | Simulated external ISP connection |
+
+---
+
+## 🔒 Security & Traffic Management Logic
+
+### 1. The VPN Tunnel (Data Confidentiality)
+To protect traffic traversing the untrusted serial transit links, a **Site-to-Site IPsec VPN** handles connections between the Admin Room and the SOC.
+* **Phase 1 (ISAKMP Policy):** Employs **AES-256** encryption, **SHA** hashing, and a Pre-Shared Key (`vpnkey123`) via Diffie-Hellman Group 2 for secure identity verification.
+* **Phase 2 (Transform Set):** Uses `esp-aes` and `esp-sha-hmac` to encapsulate and encrypt data payloads.
+* **Crypto Map Placement:** Applied outbound on R1's `Serial0/1/0` and the Firewall's `Serial0/1/1` to capture defined "interesting traffic."
+
+### 2. Edge PAT & NAT Exemption
+Centralizing NAT on the **MAIN** router keeps internal routing transparent while enabling external web access. To prevent NAT from breaking the VPN tunnel, **NAT Exemption** is applied using standard ACL architecture:
+```text
+Sequence 5:  deny 192.168.0.0 0.0.255.255   <-- Stops NAT from altering internal routing paths
+Sequence 10: permit 192.168.81.0 0.0.0.255  <-- Dynamically translates Admin traffic heading to the Cloud
